@@ -308,8 +308,10 @@
 
         try {
             // 3. Khởi tạo URL kết nối Backend chuẩn gốc
-            const serverHost = "127.0.0.1:8000";
-            const apiUrl = "http://" + serverHost + "/api/chat";
+            //const serverHost = "127.0.0.1:8000";
+            //const apiUrl = "http://" + serverHost + "/api/chat";
+            const serverHost = "ai-teaching-assistant-3sdz.onrender.com";
+            const apiUrl = "https://" + serverHost + "/api/chat";
 
             // 4. Gọi API
             const response = await fetch(apiUrl, {
