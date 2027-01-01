@@ -1,0 +1,11 @@
+﻿id,course_code,question,hit,rank,mrr,latency_sec,matched_section,status
+1,JAVA_CD,cho tôi hỏi về lệnh lặp trong java,True,1,1.0,7.65,2.2 Cấu trúc điều khiển và Mảng 1 chiều trong Java,PASS
+2,JAVA_CD,cách sử dụng Scanner đọc dữ liệu từ bàn phím và xử lý lỗi trôi lệnh nextLine,True,1,1.0,4.06,"2.1 Kiểu dữ liệu, Biến và Nhập/Xuất dữ liệu với Scanner",PASS
+3,JAVA_CD,phân biệt giữa Lớp Class và Đối tượng Object trong Java,True,1,1.0,4.92,1.1 Tổng quan ngôn ngữ Java & Kiến trúc JDK/JRE/JVM,PASS
+4,JAVA_CD,thiết kế giao diện GUI với JFrame và hiển thị bảng dữ liệu JTable trong Java Swing,True,1,1.0,5.55,4.1 Thiết kế giao diện Desktop với Java Swing & JFrame/JPanel,PASS
+5,JAVA_CD,kết nối CSDL MySQL bằng JDBC và áp dụng mô hình thiết kế DAO,True,1,1.0,5.99,6.1 Kết nối CSDL MySQL qua JDBC Driver và Lớp Connection,PASS
+6,MYSQL_TC,cách sửa lỗi Error 1046 No database selected trong MySQL,True,1,1.0,3.26,Ngân hàng Chẩn đoán Lỗi Thực hành MySQL,PASS
+7,MYSQL_TC,phân biệt câu lệnh INNER JOIN và LEFT JOIN trong truy vấn MySQL,True,1,1.0,3.08,3.4 Phép Kết nối Bảng (JOIN) & Hàm Thống kê,PASS
+8,MYSQL_TC,cách tạo tài khoản người dùng và cấp quyền DCL bằng lệnh GRANT trong MySQL,True,1,1.0,5.24,4.1 Phân quyền Truy cập (GRANT / REVOKE),PASS
+9,MYSQL_TC,hướng dẫn sao lưu CSDL bằng câu lệnh CLI mysqldump,True,1,1.0,5.31,4.2 Sao lưu và Phục hồi Dữ liệu (Backup & Restore),PASS
+10,MYSQL_TC,cách tạo chỉ mục Index để tối ưu hóa tốc độ truy vấn CSDL,True,1,1.0,2.54,4.3 Tối ưu hóa Hiệu suất & Chỉ mục (INDEX & EXPLAIN),PASS
