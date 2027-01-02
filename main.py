@@ -2,15 +2,30 @@ import os
 import sys
 import traceback
 from typing import List, Optional
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from supabase import create_client, Client
-from google import genai
+
+# Import tương thích linh hoạt giữa SDK v2 mới và SDK v1 legacy
+genai_v2 = None
+genai_v1 = None
+
+try:
+    from google import genai as genai_v2
+    print("✅ Đã nạp thư viện google-genai (SDK v2 mới)")
+except ImportError:
+    pass
+
+try:
+    import google.generativeai as genai_v1
+    print("✅ Đã nạp thư viện google.generativeai (SDK v1 legacy)")
+except ImportError:
+    pass
 
 app = FastAPI(title="AI Teaching Assistant Socratic API", version="2.0")
 
-# 1. CORS Middleware cho phép kết nối từ GitHub Pages & mọi tên miền
+# 1. CORS Middleware
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -19,12 +34,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# 2. Đọc biến môi trường hệ thống
+# 2. Đọc biến môi trường
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
 SUPABASE_KEY = os.getenv("SUPABASE_KEY", "").strip()
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip().strip('"').strip("'")
 
-# 3. Khởi tạo Supabase Client
+# 3. Kết nối Supabase
 supabase: Optional[Client] = None
 if SUPABASE_URL and SUPABASE_KEY:
     try:
@@ -33,63 +48,55 @@ if SUPABASE_URL and SUPABASE_KEY:
     except Exception as e:
         print(f"❌ Lỗi kết nối Supabase: {e}")
 
-# 4. Model tiếp nhận Request từ index.html (Hỗ trợ cả 'question' lẫn 'message')
+# 4. Model tiếp nhận dữ liệu
 class ChatRequest(BaseModel):
     question: Optional[str] = None
     message: Optional[str] = None
     course_code: Optional[str] = "CSHARP_CD"
     history: Optional[List[dict]] = []
 
-def get_gemini_client():
+def generate_embedding_vector(text: str) -> List[float]:
+    """Tạo Vector Embedding 768d an toàn trên cả 2 SDK Google GenAI"""
     key = os.getenv("GEMINI_API_KEY", "").strip().strip('"').strip("'")
     if not key:
-        return None
-    try:
-        # Bắt buộc chỉ định phiên bản API v1beta để hỗ trợ text-embedding-004
-        return genai.Client(api_key=key, http_options={"api_version": "v1beta"})
-    except Exception as e:
-        try:
-            return genai.Client(api_key=key)
-        except Exception as e2:
-            print(f"⚠️ Lỗi khởi tạo genai.Client: {e2}")
-            return None
+        print("❌ LỖI RAG: Thiếu GEMINI_API_KEY trên môi trường Render!")
+        return []
+
+    # 1. Thử sinh vector bằng SDK v2 mới (google-genai)
+    if genai_v2:
+        for m_name in ["text-embedding-004", "models/text-embedding-004"]:
+            try:
+                client = genai_v2.Client(api_key=key)
+                res = client.models.embed_content(model=m_name, contents=text)
+                if hasattr(res, 'embedding') and hasattr(res.embedding, 'values'):
+                    return [float(x) for x in res.embedding.values]
+                elif hasattr(res, 'embeddings') and res.embeddings:
+                    emb = res.embeddings[0] if isinstance(res.embeddings, list) else res.embeddings
+                    if hasattr(emb, 'values'):
+                        return [float(x) for x in emb.values]
+            except Exception as e:
+                print(f"⚠️ Lỗi SDK v2 embed ({m_name}): {e}")
+
+    # 2. Thử sinh vector bằng SDK v1 legacy (google.generativeai)
+    if genai_v1:
+        for m_name in ["models/text-embedding-004", "text-embedding-004"]:
+            try:
+                genai_v1.configure(api_key=key)
+                res = genai_v1.embed_content(model=m_name, content=text)
+                if isinstance(res, dict) and 'embedding' in res:
+                    return [float(x) for x in res['embedding']]
+            except Exception as e:
+                print(f"⚠️ Lỗi SDK v1 embed ({m_name}): {e}")
+
+    return []
 
 def retrieve_knowledge_context(question: str, course_code: str = "CSHARP_CD", top_k: int = 5):
     clean_code = course_code.strip().upper() if course_code else "CSHARP_CD"
     TARGET_DIM = 768
-    raw_vec = []
 
-    client = get_gemini_client()
-    if not client:
-        print("❌ LỖI RAG: Thiếu GEMINI_API_KEY trên Render!")
-        return []
-
-    # Thử danh sách mô hình Embedding an toàn
-    embedding_models = ["gemini-embedding-2", "gemini-embedding-001"]
-    for model_name in embedding_models:
-        try:
-            res = client.models.embed_content(
-                model=model_name,
-                contents=question
-            )
-            if hasattr(res, 'embedding') and hasattr(res.embedding, 'values'):
-                raw_vec = [float(x) for x in res.embedding.values]
-                break
-            elif hasattr(res, 'embeddings') and res.embeddings:
-                emb = res.embeddings
-                if isinstance(emb, list) and len(emb) > 0:
-                    first = emb[0]
-                    raw_vec = [float(x) for x in (first.values if hasattr(first, 'values') else first)]
-                    break
-                elif hasattr(emb, 'values'):
-                    raw_vec = [float(x) for x in emb.values]
-                    break
-        except Exception as e:
-            print(f"⚠️ Lỗi khi thử model {model_name}: {e}")
-            continue
-
-    if not raw_vec or not supabase:
-        print("❌ LỖI RAG: Không thể tạo vector embedding!")
+    raw_vec = generate_embedding_vector(question)
+    if not raw_vec:
+        print("❌ LỖI RAG: Không thể sinh vector embedding cho câu hỏi!")
         return []
 
     # Chuẩn hóa vector 768 chiều
@@ -97,6 +104,10 @@ def retrieve_knowledge_context(question: str, course_code: str = "CSHARP_CD", to
         query_vector = [float(x) for x in raw_vec[:TARGET_DIM]]
     else:
         query_vector = [float(x) for x in raw_vec] + [0.0] * (TARGET_DIM - len(raw_vec))
+
+    if not supabase:
+        print("❌ LỖI RAG: Chưa kết nối Supabase!")
+        return []
 
     try:
         rpc_res = supabase.rpc(
@@ -121,19 +132,17 @@ def read_root():
 @app.post("/api/chat")
 async def chat_endpoint(req: ChatRequest):
     try:
-        # Lấy câu hỏi linh hoạt từ 'question' hoặc 'message'
         user_query = (req.question or req.message or "").strip()
         course_code = req.course_code.strip().upper() if req.course_code else "CSHARP_CD"
 
         if not user_query:
-            raise HTTPException(status_code=400, detail="Câu hỏi không được rỗng")
+            raise HTTPException(status_code=400, detail="Câu hỏi không được để rỗng")
 
-        # 1. Tìm kiếm tri thức RAG
+        # 1. Thực hiện RAG tìm tri thức bài giảng
         context_chunks = retrieve_knowledge_context(user_query, course_code=course_code, top_k=5)
-        print(f"🔍 [DEBUG API] Tóm tắt kết quả tìm kiếm cho câu '{user_query[:30]}...':")
-        print(f"   -> Số đoạn tri thức tìm thấy: {len(context_chunks)}")
+        print(f"🔍 [DEBUG API] Số đoạn tri thức tìm thấy cho '{user_query[:25]}...': {len(context_chunks)}")
 
-        # 2. Định dạng nguồn trích dẫn khớp 100% với index.html (sources_used)
+        # 2. Chuẩn hóa nguồn trích dẫn khớp với index.html
         sources_used = []
         for c in context_chunks:
             meta = c.get("metadata", {}) if isinstance(c.get("metadata"), dict) else {}
@@ -144,7 +153,7 @@ async def chat_endpoint(req: ChatRequest):
                 "source_file": src_file
             })
 
-        # 3. Tạo Socratic Prompt
+        # 3. Xây dựng Socratic Prompt
         if context_chunks:
             context_str = "\n\n".join([
                 f"--- [Trích từ {c.get('section_title', 'Bài giảng')} - Chương {c.get('chapter_id', '?')}] ---\n{c.get('content', '')}"
@@ -165,21 +174,30 @@ HƯỚNG DẪN TRẢ LỜI SỰ PHẠM (SOCRATIC):
 Hiện chưa tìm thấy đoạn giáo trình trực tiếp cho câu hỏi: "{user_query}".
 Hãy phản hồi lịch sự, giải thích ngắn gọn theo kiến thức chuẩn của môn {course_code} và nhắc sinh viên cung cấp thêm thông tin chi tiết hoặc kiểm tra lại tên bài học."""
 
-        client = get_gemini_client()
-        if not client:
-            return {
-                "answer": "⚠️ Hệ thống đang bảo trì chìa khóa AI (GEMINI_API_KEY). Vui lòng liên hệ Quản trị viên!",
-                "sources_used": []
-            }
+        key = os.getenv("GEMINI_API_KEY", "").strip().strip('"').strip("'")
+        reply_text = ""
 
-        response = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=socratic_prompt
-        )
+        # Gọi mô hình LLM sinh phản hồi
+        if genai_v2 and key:
+            try:
+                client = genai_v2.Client(api_key=key)
+                res = client.models.generate_content(model="gemini-2.5-flash", contents=socratic_prompt)
+                reply_text = res.text if res and hasattr(res, 'text') else ""
+            except Exception as e:
+                print(f"⚠️ Lỗi genai_v2 LLM: {e}")
 
-        reply_text = response.text if response and hasattr(response, 'text') else "Khởi tạo phản hồi thất bại."
+        if not reply_text and genai_v1 and key:
+            try:
+                genai_v1.configure(api_key=key)
+                model = genai_v1.GenerativeModel("gemini-2.5-flash")
+                res = model.generate_content(socratic_prompt)
+                reply_text = res.text if res and hasattr(res, 'text') else ""
+            except Exception as e:
+                print(f"⚠️ Lỗi genai_v1 LLM: {e}")
 
-        # 4. Trả về đúng tên thuộc tính 'answer' và 'sources_used' mà index.html yêu cầu
+        if not reply_text:
+            reply_text = "⚠️ Không sinh được phản hồi AI. Vui lòng kiểm tra lại GEMINI_API_KEY trên Render."
+
         return {
             "answer": reply_text,
             "sources_used": sources_used
