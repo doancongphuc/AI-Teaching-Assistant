@@ -19,7 +19,7 @@ SUPABASE_URL = "https://ishfzasiohzzgaaqeowf.supabase.co"  # Project URL
 SUPABASE_KEY = "sb_secret_49a8F_cUjBWx7WWKRlr4RA_CSgZKch9" # service_role key 
 
 # Mã Gemini API Key chính thức từ api_key.jpg:
-GEMINI_API_KEY = "AQ.Ab8RN6K-ui2VOw10yosWWLk0RmnHZVfyD3zpCxaxFvfqkL6leQ"
+GEMINI_API_KEY = "AQ.Ab8RN6IrYTmL4YwJmCgYu-mt_bujt4PzrD0NiDRI-guegzgMqw"
 
 # Khởi tạo Supabase Client
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
