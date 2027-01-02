@@ -6,57 +6,51 @@
     <title>Trợ lý AI Học tập Socratic (NCKH 2026-2027)</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { 
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
-            background-color: #f4f6f9; 
-            padding: 16px; 
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f6f9;
+            padding: 16px;
             display: flex;
             justify-content: center;
             align-items: center;
             height: 100vh;
         }
-        
-        /* Mở rộng khung chứa chat rộng rãi hơn (1150px / 95%) */
-        .chat-container { 
+        .chat-container {
             width: 95%;
-            max-width: 1150px; 
+            max-width: 1150px;
             height: 92vh;
-            background: #ffffff; 
-            border-radius: 14px; 
-            box-shadow: 0 6px 25px rgba(0,0,0,0.09); 
-            overflow: hidden; 
-            display: flex; 
-            flex-direction: column; 
+            background: #ffffff;
+            border-radius: 14px;
+            box-shadow: 0 6px 25px rgba(0,0,0,0.09);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
             border: 1px solid #e0e0e0;
         }
-        
-        /* Header Thanh Tiêu đề & Chọn Môn */
-        .chat-header { 
-            background: #1e88e5; 
-            color: white; 
-            padding: 16px 24px; 
-            font-size: 1.15rem; 
-            font-weight: bold; 
-            display: flex; 
-            justify-content: space-between; 
-            align-items: center; 
+        .chat-header {
+            background: #1e88e5;
+            color: white;
+            padding: 16px 24px;
+            font-size: 1.15rem;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
             box-shadow: 0 2px 8px rgba(0,0,0,0.1);
         }
-        
-        .chat-header select { 
-            padding: 8px 14px; 
-            border-radius: 8px; 
-            border: none; 
-            font-size: 0.92rem; 
-            background: #ffffff; 
-            color: #1e3a8a; 
+        .chat-header select {
+            padding: 8px 14px;
+            border-radius: 8px;
+            border: none;
+            font-size: 0.92rem;
+            background: #ffffff;
+            color: #1e3a8a;
             font-weight: bold;
-            outline: none; 
-            cursor: pointer; 
+            outline: none;
+            cursor: pointer;
             box-shadow: 0 2px 6px rgba(0,0,0,0.1);
         }
-        
-        /* Thanh Menu Dropdown Chọn Câu Hỏi Gợi Ý Nhanh */
         .suggestions-bar {
             background: #f8fafc;
             padding: 12px 24px;
@@ -65,14 +59,12 @@
             align-items: center;
             gap: 12px;
         }
-        
         .suggestions-bar label {
             font-size: 0.9rem;
             font-weight: 600;
             color: #334155;
             white-space: nowrap;
         }
-        
         .suggestions-bar select {
             flex: 1;
             padding: 9px 14px;
@@ -85,98 +77,86 @@
             cursor: pointer;
             transition: border-color 0.2s;
         }
-        
         .suggestions-bar select:focus {
             border-color: #1e88e5;
         }
-
-        /* Khung hiển thị Hộp thoại Chat */
-        .chat-box { 
-            flex: 1; 
-            padding: 24px; 
-            overflow-y: auto; 
-            display: flex; 
-            flex-direction: column; 
-            gap: 16px; 
-            background: #fafafa; 
+        .chat-box {
+            flex: 1;
+            padding: 24px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            background: #fafafa;
         }
-        
-        .message { 
-            max-width: 82%; 
-            padding: 14px 18px; 
-            border-radius: 12px; 
-            line-height: 1.6; 
-            font-size: 0.96rem; 
-            white-space: pre-wrap; 
-            word-break: break-word; 
+        .message {
+            max-width: 82%;
+            padding: 14px 18px;
+            border-radius: 12px;
+            line-height: 1.6;
+            font-size: 0.96rem;
+            white-space: pre-wrap;
+            word-break: break-word;
         }
-        
-        .user-msg { 
-            align-self: flex-end; 
-            background: #e3f2fd; 
-            color: #0d47a1; 
-            border-bottom-right-radius: 2px; 
+        .user-msg {
+            align-self: flex-end;
+            background: #e3f2fd;
+            color: #0d47a1;
+            border-bottom-right-radius: 2px;
         }
-        
-        .bot-msg { 
-            align-self: flex-start; 
-            background: #ffffff; 
-            color: #202124; 
-            border: 1px solid #e0e0e0; 
-            border-bottom-left-radius: 2px; 
-            box-shadow: 0 2px 4px rgba(0,0,0,0.02); 
+        .bot-msg {
+            align-self: flex-start;
+            background: #ffffff;
+            color: #202124;
+            border: 1px solid #e0e0e0;
+            border-bottom-left-radius: 2px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
         }
-        
-        /* Hiển thị Nguồn bài giảng trích dẫn */
-        .sources { 
-            margin-top: 12px; 
-            padding-top: 10px; 
-            border-top: 1px dashed #bdbdbd; 
-            font-size: 0.85rem; 
-            color: #5f6368; 
-            background: #f8f9fa; 
-            padding: 8px 12px; 
-            border-radius: 6px; 
+        .sources {
+            margin-top: 12px;
+            border-top: 1px dashed #bdbdbd;
+            font-size: 0.85rem;
+            color: #5f6368;
+            background: #f8f9fa;
+            padding: 8px 12px;
+            border-radius: 6px;
         }
-        
-        /* Khung Nhập Lỗi / Câu hỏi */
-        .chat-input { 
-            display: flex; 
-            padding: 16px; 
-            border-top: 1px solid #e0e0e0; 
-            background: #ffffff; 
-            gap: 12px; 
+        .chat-input {
+            display: flex;
+            padding: 16px;
+            border-top: 1px solid #e0e0e0;
+            background: #ffffff;
+            gap: 12px;
         }
-        
-        .chat-input input { 
-            flex: 1; 
-            padding: 12px 16px; 
-            border: 1px solid #ccc; 
-            border-radius: 8px; 
-            font-size: 0.95rem; 
-            outline: none; 
-            transition: border-color 0.2s; 
+        .chat-input input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            outline: none;
+            transition: border-color 0.2s;
         }
-        
-        .chat-input input:focus { 
-            border-color: #1e88e5; 
+        .chat-input input:focus {
+            border-color: #1e88e5;
         }
-        
-        .chat-input button { 
-            padding: 12px 24px; 
-            background: #1e88e5; 
-            color: white; 
-            border: none; 
-            border-radius: 8px; 
-            font-weight: bold; 
-            cursor: pointer; 
-            transition: background 0.2s; 
+        .chat-input button {
+            padding: 12px 24px;
+            background: #1e88e5;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
         }
-        
-        .chat-input button:hover { 
-            background: #1565c0; 
+        .chat-input button:hover:not(:disabled) {
+            background: #1565c0;
         }
-        
+        .chat-input button:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
         pre {
             background: #272822;
             color: #f8f8f2;
@@ -192,7 +172,6 @@
 <body>
 
 <div class="chat-container">
-    <!-- Header Chọn Môn -->
     <div class="chat-header">
         <span>🎓 Trợ lý AI Sư phạm Socratic chuyên ngành Công nghệ thông tin</span>
         <select id="courseSelect" onchange="onCourseChange()">
@@ -202,30 +181,29 @@
         </select>
     </div>
 
-    <!-- Thanh Menu Dropdown Chọn Câu Hỏi Gợi Ý Nhanh -->
     <div class="suggestions-bar">
         <label for="questionSelect">💡 Câu hỏi gợi ý nhanh:</label>
-        <select id="questionSelect" onchange="onQuestionSelect()">
-            <!-- Các option sẽ tự động nạp theo môn học -->
-        </select>
+        <select id="questionSelect" onchange="onQuestionSelect()"></select>
     </div>
 
-    <!-- Hộp thoại Chat -->
     <div class="chat-box" id="chatBox">
         <div class="message bot-msg">
             <b>Chào bạn!</b> Thầy/Cô là Trợ lý AI Sư phạm. Bạn đang gặp khó khăn hay gặp lỗi thực hành nào ở môn học này? Hãy chọn câu hỏi gợi ý từ Menu hoặc tự nhập câu hỏi để cùng thảo luận nhé!
         </div>
     </div>
 
-    <!-- Khung Nhập Câu Hỏi -->
     <div class="chat-input">
         <input type="text" id="userInput" placeholder="Nhập câu hỏi hoặc lỗi thực hành cần trợ giúp..." onkeypress="if(event.key==='Enter') sendMessage()">
-        <button onclick="sendMessage()">Gửi</button>
+        <button id="sendBtn" onclick="sendMessage()">Gửi</button>
     </div>
 </div>
 
 <script>
-    // 📚 Ngân hàng câu hỏi gợi ý theo từng môn học bám sát Ma trận kịch bản
+    const API_URL = "https://ai-teaching-assistant-3sdz.onrender.com/api/chat";
+    const MAX_HISTORY_ITEMS = 10;
+    let chatHistory = [];
+    let isSending = false;
+
     const SUGGESTED_QUESTIONS = {
         "CSHARP_CD": [
             "Cách dùng Convert và int.TryParse ép kiểu an toàn trong C#?",
@@ -253,21 +231,20 @@
         ]
     };
 
-    // Tự động nạp Menu gợi ý khi vừa vào trang
     window.onload = function() {
         onCourseChange();
     };
 
-    // Cập nhật các lựa chọn trong Menu Dropdown khi đổi môn
     function onCourseChange() {
         const courseEl = document.getElementById("courseSelect");
         const qSelect = document.getElementById("questionSelect");
         if (!courseEl || !qSelect) return;
 
-        qSelect.innerHTML = '<option value="">-- Bấm chọn câu hỏi gợi ý nhanh --</option>';
-        const selectedCourse = courseEl.value;
-        const questions = SUGGESTED_QUESTIONS[selectedCourse] || [];
+        // Làm mới lịch sử hội thoại khi chuyển sang môn học khác
+        chatHistory = [];
 
+        qSelect.innerHTML = '<option value="">-- Bấm chọn câu hỏi gợi ý nhanh --</option>';
+        const questions = SUGGESTED_QUESTIONS[courseEl.value] || [];
         questions.forEach(q => {
             const opt = document.createElement("option");
             opt.value = q;
@@ -276,96 +253,118 @@
         });
     }
 
-    // Khi chọn câu hỏi từ Menu Dropdown -> gán vào ô nhập và tự động gửi
     function onQuestionSelect() {
         const qSelect = document.getElementById("questionSelect");
         const selectedValue = qSelect.value;
         if (selectedValue) {
             document.getElementById("userInput").value = selectedValue;
             sendMessage();
-            qSelect.value = ""; // Reset menu về dòng mặc định
+            qSelect.value = "";
         }
     }
 
-    // Hàm sendMessage bảo toàn 100% logic kết nối Backend 127.0.0.1:8000
     async function sendMessage() {
+        if (isSending) return;
+
         const inputEl = document.getElementById('userInput');
         const courseEl = document.getElementById('courseSelect');
+        const sendBtn = document.getElementById('sendBtn');
         const chatBox = document.getElementById('chatBox');
 
         const question = inputEl.value.trim();
         if (!question) return;
 
-        // 1. Hiển thị câu hỏi của sinh viên
-        chatBox.innerHTML += `<div class="message user-msg">${escapeHtml(question)}</div>`;
+        isSending = true;
+        sendBtn.disabled = true;
+
+        chatBox.insertAdjacentHTML('beforeend', `<div class="message user-msg">${escapeHtml(question)}</div>`);
         inputEl.value = '';
         chatBox.scrollTop = chatBox.scrollHeight;
 
-        // 2. Hiển thị trạng thái đang xử lý
         const loadingId = 'loading-' + Date.now();
-        chatBox.innerHTML += `<div class="message bot-msg" id="${loadingId}">⏳ AI đang tra cứu kho bài giảng và suy luận...</div>`;
+        chatBox.insertAdjacentHTML(
+            'beforeend',
+            `<div class="message bot-msg" id="${loadingId}">⏳ AI đang tra cứu kho bài giảng và suy luận...</div>`
+        );
         chatBox.scrollTop = chatBox.scrollHeight;
 
         try {
-            // 3. Khởi tạo URL kết nối Backend chuẩn gốc
-            //const serverHost = "127.0.0.1:8000";
-            //const apiUrl = "http://" + serverHost + "/api/chat";
-            const serverHost = "ai-teaching-assistant-3sdz.onrender.com";
-            const apiUrl = "https://" + serverHost + "/api/chat";
-
-            // 4. Gọi API
-            const response = await fetch(apiUrl, {
+            const response = await fetch(API_URL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     question: question,
-                    course_code: courseEl.value
+                    course_code: courseEl.value,
+                    history: chatHistory.slice(-MAX_HISTORY_ITEMS)
                 })
             });
 
             if (!response.ok) {
-                throw new Error("HTTP error " + response.status);
+                let detail = "HTTP " + response.status;
+                try {
+                    const errData = await response.json();
+                    if (errData && errData.detail) detail += " - " + errData.detail;
+                } catch (_) {}
+                throw new Error(detail);
             }
 
             const data = await response.json();
             const loadingNode = document.getElementById(loadingId);
             if (loadingNode) loadingNode.remove();
 
-            // 5. Định dạng phản hồi và trích dẫn nguồn
-            let replyText = data.answer || data.response || "Không có phản hồi từ AI.";
-            let replyHtml = formatText(replyText);
+            const replyText = data.answer || data.response || "Không có phản hồi từ AI.";
+            const replyHtml = formatText(replyText);
+
+            chatHistory.push({ role: "user", content: question });
+            chatHistory.push({ role: "assistant", content: replyText });
+            if (chatHistory.length > MAX_HISTORY_ITEMS * 2) {
+                chatHistory = chatHistory.slice(-MAX_HISTORY_ITEMS * 2);
+            }
 
             let sourceHtml = '';
             const sources = data.sources_used || data.sources || [];
-            if (sources && sources.length > 0) {
+            if (sources.length > 0) {
                 sourceHtml = `<div class="sources">📚 <b>Nguồn bài giảng trích dẫn:</b><br>`;
                 sources.forEach(src => {
-                    const sec = src.section_title || src.title || "Bài giảng";
-                    const ch = src.chapter_id ? `Chương ${src.chapter_id}` : "";
-                    sourceHtml += `• <b>${ch}</b>: ${escapeHtml(sec)}<br>`;
+                    const sec = escapeHtml(String(src.section_title || src.title || "Bài giảng"));
+                    const ch = src.chapter_id ? `Chương ${escapeHtml(String(src.chapter_id))}` : "";
+                    const file = src.source_file ? ` <i>(${escapeHtml(String(src.source_file))})</i>` : "";
+                    sourceHtml += `• <b>${ch}</b>: ${sec}${file}<br>`;
                 });
                 sourceHtml += `</div>`;
             }
 
-            chatBox.innerHTML += `<div class="message bot-msg">${replyHtml}${sourceHtml}</div>`;
+            chatBox.insertAdjacentHTML('beforeend', `<div class="message bot-msg">${replyHtml}${sourceHtml}</div>`);
         } catch (error) {
             const loadingNode = document.getElementById(loadingId);
             if (loadingNode) loadingNode.remove();
 
-            chatBox.innerHTML += `<div class="message bot-msg" style="color: #c62828; border-color: #ef9a9a; background: #ffebee;">
+            chatBox.insertAdjacentHTML(
+                'beforeend',
+                `<div class="message bot-msg" style="color: #c62828; border-color: #ef9a9a; background: #ffebee;">
 ❌ <b>Lỗi kết nối máy chủ Backend!</b><br>
-Vui lòng kiểm tra lại cửa sổ Command Prompt xem lệnh <code>python main.py</code> có đang chạy tại <code>http://127.0.0.1:8000</code> không nhé.
-</div>`;
+Chi tiết: <code>${escapeHtml(error.message)}</code><br>
+Endpoint: <code>${escapeHtml(API_URL)}</code>
+</div>`
+            );
+        } finally {
+            isSending = false;
+            sendBtn.disabled = false;
+            chatBox.scrollTop = chatBox.scrollHeight;
         }
-        chatBox.scrollTop = chatBox.scrollHeight;
     }
 
     function escapeHtml(text) {
-        return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        return text
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
     }
 
     function formatText(text) {
-        return text
+        return escapeHtml(text)
             .replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>')
             .replace(/\*\*(.*?)\*\*/g, '<b>$1</b>')
             .replace(/\*(.*?)\*/g, '<i>$1</i>')
