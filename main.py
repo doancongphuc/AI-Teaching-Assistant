@@ -17,20 +17,76 @@ if sys.platform == "win32":
 # -------------------------------------------------------------------
 SUPABASE_URL = "https://ishfzasiohzzgaaqeowf.supabase.co"  # Project URL 
 SUPABASE_KEY = "sb_secret_49a8F_cUjBWx7WWKRlr4RA_CSgZKch9" # service_role key 
-
-# Mã Gemini API Key chính thức từ api_key.jpg:
-GEMINI_API_KEY = "AQ.Ab8RN6IrYTmL4YwJmCgYu-mt_bujt4PzrD0NiDRI-guegzgMqw"
+#GEMINI_API_KEY = "AIzaSyBeosQf2PZ0Z0M1lFeR_uZo7LdV-H1j9ic"
 
 # Khởi tạo Supabase Client
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 # Khởi tạo Gemini Client
+# 1. Khai báo và làm sạch GEMINI_API_KEY
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip().strip('"').strip("'")
+
 ai_client = None
-if GEMINI_API_KEY and GEMINI_API_KEY.strip():
-    ai_client = genai.Client(
-        api_key=GEMINI_API_KEY,
-        http_options={"api_version": "v1beta"}
-    )
+if GEMINI_API_KEY:
+    try:
+        # Ép buộc truyền api_key rõ ràng để chặn SDK tự động dùng OAuth ADC
+        ai_client = genai.Client(api_key=GEMINI_API_KEY)
+        print("✅ Đã khởi tạo thành công Gemini Client v2 với API Key!")
+    except Exception as e:
+        print(f"⚠️ Lỗi khởi tạo genai.Client: {e}")
+else:
+    print("❌ LỖI CRITICAL: GEMINI_API_KEY bị thiếu hoặc rỗng trên môi trường!")
+
+# 2. Hàm tìm kiếm RAG chuẩn hóa 768d an toàn
+def retrieve_knowledge_context(question: str, course_code: str = "CSHARP_CD", top_k: int = 5):
+    clean_course_code = course_code.strip().upper() if course_code else "CSHARP_CD"
+    TARGET_DIM = 768
+    raw_vec = []
+
+    # Thử tạo Vector Embedding bằng Gemini Client
+    if ai_client and GEMINI_API_KEY:
+        try:
+            res = ai_client.models.embed_content(
+                model="text-embedding-004",
+                contents=question
+            )
+            if hasattr(res, 'embedding') and hasattr(res.embedding, 'values'):
+                raw_vec = [float(x) for x in res.embedding.values]
+            elif hasattr(res, 'embeddings') and res.embeddings:
+                emb = res.embeddings
+                if isinstance(emb, list) and len(emb) > 0:
+                    raw_vec = [float(x) for x in (emb[0].values if hasattr(emb[0], 'values') else emb[0])]
+                elif hasattr(emb, 'values'):
+                    raw_vec = [float(x) for x in emb.values]
+        except Exception as e:
+            print(f"⚠️ Lỗi tạo Embedding: {e}")
+
+    if not raw_vec:
+        print("❌ LỖI: Không thể tạo vector cho câu hỏi (kiểm tra lại GEMINI_API_KEY)!")
+        return []
+
+    # Chuẩn hóa vector về đúng 768 chiều
+    if len(raw_vec) >= TARGET_DIM:
+        query_vector = [float(x) for x in raw_vec[:TARGET_DIM]]
+    else:
+        query_vector = [float(x) for x in raw_vec] + [0.0] * (TARGET_DIM - len(raw_vec))
+
+    # Truy vấn CSDL Supabase RPC
+    try:
+        rpc_res = supabase.rpc(
+            "match_knowledge_vectors",
+            {
+                "query_embedding": query_vector,
+                "match_threshold": 0.2,
+                "match_count": top_k,
+                "p_course_code": clean_course_code
+            }
+        ).execute()
+
+        return rpc_res.data if rpc_res.data else []
+    except Exception as e:
+        print(f"❌ Lỗi Supabase RPC Query: {e}")
+        return []
 
 # Khởi tạo ứng dụng FastAPI
 app = FastAPI(
