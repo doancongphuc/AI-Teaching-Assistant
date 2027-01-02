@@ -102,34 +102,46 @@ def get_text_embedding(text: str) -> Optional[List[float]]:
     return None
 
 def retrieve_knowledge_context(question: str, course_code: str = "CSHARP_CD", top_k: int = 5):
-    # 1. Đảm bảo mã môn học luôn viết hoa và xóa khoảng trắng thừa
     clean_course_code = course_code.strip().upper() if course_code else "CSHARP_CD"
+    TARGET_DIM = 1536
     
     try:
-        # 2. Tạo vector cho câu hỏi VÀ ÉP CHUẨN 1536 CHIỀU (Khớp với Supabase)
-        response = ai_client.models.embed_content(
-            model="text-embedding-004",
-            contents=question,
-            config=types.EmbedContentConfig(output_dimensionality=1536)
-        )
-        
-        # Ép kiểu danh sách float thuần 1536 chiều
-        if hasattr(response, 'embedding') and hasattr(response.embedding, 'values'):
-            query_vector = [float(x) for x in response.embedding.values[:1536]]
-        elif hasattr(response, 'embeddings') and response.embeddings:
-            query_vector = [float(x) for x in response.embeddings.values[:1536]]
-        else:
-            query_vector = []
+        # 1. Tạo embedding cho câu hỏi
+        raw_vec = []
+        try:
+            res = ai_client.models.embed_content(
+                model="text-embedding-004",
+                contents=question,
+                config=types.EmbedContentConfig(output_dimensionality=TARGET_DIM)
+            )
+            if hasattr(res, 'embedding') and hasattr(res.embedding, 'values'):
+                raw_vec = [float(x) for x in res.embedding.values]
+            elif hasattr(res, 'embeddings') and res.embeddings:
+                raw_vec = [float(x) for x in res.embeddings.values]
+        except Exception as e:
+            print(f"⚠️ Warning GenAI Embed: {e}")
 
-        if not query_vector:
+        # Fallback nếu dùng thư viện cũ
+        if not raw_vec and 'genai_legacy' in globals():
+            res = genai_legacy.embed_content(model="models/text-embedding-004", content=question)
+            if isinstance(res, dict) and 'embedding' in res:
+                raw_vec = [float(x) for x in res['embedding']]
+
+        if not raw_vec:
             return []
 
-        # 3. Gọi hàm RPC trên Supabase với match_threshold = 0.3
+        # 2. Tự động co giãn về đúng 1536 chiều (Cắt bớt hoặc bù 0.0)
+        if len(raw_vec) >= TARGET_DIM:
+            query_vector = raw_vec[:TARGET_DIM]
+        else:
+            query_vector = raw_vec + [0.0] * (TARGET_DIM - len(raw_vec))
+
+        # 3. Gọi Supabase RPC
         rpc_res = supabase.rpc(
             "match_knowledge_vectors",
             {
                 "query_embedding": query_vector,
-                "match_threshold": 0.3,
+                "match_threshold": 0.25,
                 "match_count": top_k,
                 "p_course_code": clean_course_code
             }
@@ -140,7 +152,6 @@ def retrieve_knowledge_context(question: str, course_code: str = "CSHARP_CD", to
     except Exception as e:
         print(f"❌ Lỗi RAG Retrieval: {e}")
         return []
-
 
 # -------------------------------------------------------------------
 # 4. CHẾ BẢN CÂU TRẢ LỜI SƯ PHẠM (SOCRATIC GENERATION)
