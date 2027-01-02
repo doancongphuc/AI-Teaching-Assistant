@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from supabase import create_client, Client
 from google import genai
+from google.genai import types
 
 # Tối ưu hiển thị Tiếng Việt trên Windows Terminal
 if sys.platform == "win32":
@@ -104,39 +105,52 @@ def get_text_embedding(text: str) -> Optional[List[float]]:
 def retrieve_knowledge_context(question: str, course_code: str = "CSHARP_CD", top_k: int = 5):
     clean_course_code = course_code.strip().upper() if course_code else "CSHARP_CD"
     TARGET_DIM = 1536
-    
+    raw_vec = []
+
+    # 1. Tạo Vector Embedding cho câu hỏi người dùng
     try:
-        # 1. Tạo embedding cho câu hỏi
-        raw_vec = []
         try:
+            from google.genai import types
             res = ai_client.models.embed_content(
                 model="text-embedding-004",
                 contents=question,
                 config=types.EmbedContentConfig(output_dimensionality=TARGET_DIM)
             )
-            if hasattr(res, 'embedding') and hasattr(res.embedding, 'values'):
-                raw_vec = [float(x) for x in res.embedding.values]
-            elif hasattr(res, 'embeddings') and res.embeddings:
-                raw_vec = [float(x) for x in res.embeddings.values]
-        except Exception as e:
-            print(f"⚠️ Warning GenAI Embed: {e}")
+        except Exception:
+            # Fallback nếu chưa import được types
+            res = ai_client.models.embed_content(
+                model="text-embedding-004",
+                contents=question
+            )
 
-        # Fallback nếu dùng thư viện cũ
-        if not raw_vec and 'genai_legacy' in globals():
+        if hasattr(res, 'embedding') and hasattr(res.embedding, 'values'):
+            raw_vec = [float(x) for x in res.embedding.values]
+        elif hasattr(res, 'embeddings') and res.embeddings:
+            raw_vec = [float(x) for x in res.embeddings.values]
+    except Exception as e:
+        print(f"⚠️ Lỗi Gemini Embed API: {e}")
+
+    # Fallback nếu dùng thư viện cũ (google-generativeai)
+    if not raw_vec and 'genai_legacy' in globals():
+        try:
             res = genai_legacy.embed_content(model="models/text-embedding-004", content=question)
             if isinstance(res, dict) and 'embedding' in res:
                 raw_vec = [float(x) for x in res['embedding']]
+        except Exception as e:
+            print(f"⚠️ Lỗi genai_legacy: {e}")
 
-        if not raw_vec:
-            return []
+    if not raw_vec:
+        print("❌ LỖI: Vector tạo ra bị rỗng!")
+        return []
 
-        # 2. Tự động co giãn về đúng 1536 chiều (Cắt bớt hoặc bù 0.0)
-        if len(raw_vec) >= TARGET_DIM:
-            query_vector = raw_vec[:TARGET_DIM]
-        else:
-            query_vector = raw_vec + [0.0] * (TARGET_DIM - len(raw_vec))
+    # 2. Co giãn vector về chuẩn 1536 chiều (Cắt bớt hoặc bù số 0)
+    if len(raw_vec) >= TARGET_DIM:
+        query_vector = [float(x) for x in raw_vec[:TARGET_DIM]]
+    else:
+        query_vector = [float(x) for x in raw_vec] + [0.0] * (TARGET_DIM - len(raw_vec))
 
-        # 3. Gọi Supabase RPC
+    # 3. Truy vấn Supabase RPC
+    try:
         rpc_res = supabase.rpc(
             "match_knowledge_vectors",
             {
@@ -148,9 +162,8 @@ def retrieve_knowledge_context(question: str, course_code: str = "CSHARP_CD", to
         ).execute()
 
         return rpc_res.data if rpc_res.data else []
-
     except Exception as e:
-        print(f"❌ Lỗi RAG Retrieval: {e}")
+        print(f"❌ Lỗi Supabase RPC: {e}")
         return []
 
 # -------------------------------------------------------------------
