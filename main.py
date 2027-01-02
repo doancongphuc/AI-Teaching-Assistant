@@ -101,70 +101,46 @@ def get_text_embedding(text: str) -> Optional[List[float]]:
     print("⚠️ Không thể tạo Vector Embedding với các mô hình trên.")
     return None
 
-def retrieve_knowledge_context(query_text: str, course_code: str, top_k: int = 3) -> list:
-    """Truy xuất tri thức bằng Vector Search kết hợp Fallback Tìm kiếm từ khóa chuẩn xác theo môn học"""
-    query_vector = get_text_embedding(query_text)
+def retrieve_knowledge_context(question: str, course_code: str = "CSHARP_CD", top_k: int = 5):
+    # 1. Đảm bảo mã môn học luôn viết hoa và xóa khoảng trắng thừa
+    clean_course_code = course_code.strip().upper() if course_code else "CSHARP_CD"
     
-    # 1. Thử Vector Search (Strict & Broad)
-    if query_vector:
-        # Lớp 1: Strict theo course_code
-        try:
-            rpc_res = supabase.rpc("match_knowledge", {
-                "query_embedding": query_vector,
-                "match_count": top_k,
-                "filter_course_code": course_code
-            }).execute()
-            if rpc_res.data and len(rpc_res.data) > 0:
-                print(f"✅ [Vector Search - Strict] Tìm thấy {len(rpc_res.data)} đoạn cho {course_code}")
-                return rpc_res.data
-        except Exception as e:
-            print(f"⚠️ Lỗi RPC Strict: {e}")
-
-        # Lớp 2: Broad (Không lọc course_code)
-        try:
-            rpc_res_broad = supabase.rpc("match_knowledge", {
-                "query_embedding": query_vector,
-                "match_count": top_k,
-                "filter_course_code": None
-            }).execute()
-            if rpc_res_broad.data and len(rpc_res_broad.data) > 0:
-                print(f"✅ [Vector Search - Broad] Tìm thấy {len(rpc_res_broad.data)} đoạn tri thức mở rộng")
-                return rpc_res_broad.data
-        except Exception as e:
-            print(f"⚠️ Lỗi RPC Broad: {e}")
-
-    # 2. Lớp 3: Fallback Tìm kiếm Từ khóa Thông minh (Smart Keyword Search)
-    print("🔄 [Fallback Keyword Search] Đang thực hiện tìm kiếm từ khóa trong CSDL...")
     try:
-        stop_words = {"cho", "tôi", "hỏi", "cách", "trong", "java", "mysql", "là", "gì", "như", "thế", "nào", "em", "thầy", "cô", "bằng", "với", "và", "để"}
-        words = [w.strip() for w in query_text.lower().replace('/', ' ').replace('&', ' ').split() if w.strip() not in stop_words and len(w.strip()) > 1]
+        # 2. Tạo vector cho câu hỏi VÀ ÉP CHUẨN 1536 CHIỀU (Khớp với Supabase)
+        response = ai_client.models.embed_content(
+            model="text-embedding-004",
+            contents=question,
+            config=types.EmbedContentConfig(output_dimensionality=1536)
+        )
         
-        tech_keywords = [w for w in words if w in ["scanner", "class", "object", "jframe", "jtable", "swing", "jdbc", "dao", "join", "grant", "mysqldump", "index", "1046", "error", "gui", "lặp", "for", "while"]]
-        search_words = tech_keywords if tech_keywords else words[:3]
-        
-        if search_words:
-            # Lọc theo từ khóa + đúng môn học (course_code)
-            or_clauses = [f"section_title.ilike.%{kw}%" for kw in search_words] + [f"content.ilike.%{kw}%" for kw in search_words]
-            res = supabase.table("knowledge_vectors").select("*").eq("course_code", course_code).or_(",".join(or_clauses)).limit(top_k).execute()
-            if res.data and len(res.data) > 0:
-                print(f"✅ [Fallback Keyword Search] Tìm thấy {len(res.data)} đoạn theo từ khóa cho {course_code}")
-                return res.data
-                
-            # Lọc theo từ khóa (mở rộng không lọc course_code)
-            res_broad = supabase.table("knowledge_vectors").select("*").or_(",".join(or_clauses)).limit(top_k).execute()
-            if res_broad.data and len(res_broad.data) > 0:
-                print(f"✅ [Fallback Keyword Search - Broad] Tìm thấy {len(res_broad.data)} đoạn theo từ khóa mở rộng")
-                return res_broad.data
-    except Exception as e:
-        print(f"⚠️ Lỗi Fallback Keyword Search: {e}")
+        # Ép kiểu danh sách float thuần 1536 chiều
+        if hasattr(response, 'embedding') and hasattr(response.embedding, 'values'):
+            query_vector = [float(x) for x in response.embedding.values[:1536]]
+        elif hasattr(response, 'embeddings') and response.embeddings:
+            query_vector = [float(x) for x in response.embeddings.values[:1536]]
+        else:
+            query_vector = []
 
-    # 3. Lớp 4: Lấy dữ liệu mặc định đúng theo môn học (Không bao giờ lấy nhầm môn)
-    try:
-        res_default = supabase.table("knowledge_vectors").select("*").eq("course_code", course_code).limit(top_k).execute()
-        return res_default.data if res_default.data else []
+        if not query_vector:
+            return []
+
+        # 3. Gọi hàm RPC trên Supabase với match_threshold = 0.3
+        rpc_res = supabase.rpc(
+            "match_knowledge_vectors",
+            {
+                "query_embedding": query_vector,
+                "match_threshold": 0.3,
+                "match_count": top_k,
+                "p_course_code": clean_course_code
+            }
+        ).execute()
+
+        return rpc_res.data if rpc_res.data else []
+
     except Exception as e:
-        print(f"⚠️ Lỗi Default Search: {e}")
+        print(f"❌ Lỗi RAG Retrieval: {e}")
         return []
+
 
 # -------------------------------------------------------------------
 # 4. CHẾ BẢN CÂU TRẢ LỜI SƯ PHẠM (SOCRATIC GENERATION)
