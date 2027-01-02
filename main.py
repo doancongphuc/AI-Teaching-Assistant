@@ -65,7 +65,7 @@ def retrieve_knowledge_context(question: str, course_code: str = "CSHARP_CD", to
         return []
 
     # Thử danh sách mô hình Embedding an toàn
-    embedding_models = ["text-embedding-004", "embedding-001"]
+    embedding_models = ["gemini-embedding-2", "gemini-embedding-001"]
     for model_name in embedding_models:
         try:
             res = client.models.embed_content(
