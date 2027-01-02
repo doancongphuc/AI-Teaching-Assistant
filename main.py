@@ -107,43 +107,59 @@ def retrieve_knowledge_context(question: str, course_code: str = "CSHARP_CD", to
     TARGET_DIM = 1536
     raw_vec = []
 
-    # 1. Tạo Vector Embedding cho câu hỏi người dùng
-    try:
+    # 1. Tạo Vector Embedding bằng Dictionary config (Tránh tuyệt đối lỗi NameError 'types')
+    if ai_client:
         try:
-            from google.genai import types
             res = ai_client.models.embed_content(
                 model="text-embedding-004",
                 contents=question,
-                config=types.EmbedContentConfig(output_dimensionality=TARGET_DIM)
+                config={"output_dimensionality": TARGET_DIM}
             )
-        except Exception:
-            # Fallback nếu chưa import được types
-            res = ai_client.models.embed_content(
-                model="text-embedding-004",
-                contents=question
-            )
-
-        if hasattr(res, 'embedding') and hasattr(res.embedding, 'values'):
-            raw_vec = [float(x) for x in res.embedding.values]
-        elif hasattr(res, 'embeddings') and res.embeddings:
-            raw_vec = [float(x) for x in res.embeddings.values]
-    except Exception as e:
-        print(f"⚠️ Lỗi Gemini Embed API: {e}")
+            if hasattr(res, 'embedding') and hasattr(res.embedding, 'values'):
+                raw_vec = [float(x) for x in res.embedding.values]
+            elif hasattr(res, 'embeddings') and res.embeddings:
+                emb = res.embeddings
+                if isinstance(emb, list) and len(emb) > 0:
+                    first = emb[0]
+                    if hasattr(first, 'values'):
+                        raw_vec = [float(x) for x in first.values]
+                    elif isinstance(first, (list, tuple)):
+                        raw_vec = [float(x) for x in first]
+                elif hasattr(emb, 'values'):
+                    raw_vec = [float(x) for x in emb.values]
+        except Exception as e:
+            print(f"⚠️ Thử lại embed_content cơ bản: {e}")
+            try:
+                res = ai_client.models.embed_content(
+                    model="text-embedding-004",
+                    contents=question
+                )
+                if hasattr(res, 'embedding') and hasattr(res.embedding, 'values'):
+                    raw_vec = [float(x) for x in res.embedding.values]
+                elif hasattr(res, 'embeddings') and res.embeddings:
+                    emb = res.embeddings
+                    if isinstance(emb, list) and len(emb) > 0:
+                        raw_vec = [float(x) for x in (emb[0].values if hasattr(emb[0], 'values') else emb[0])]
+            except Exception as e2:
+                print(f"⚠️ Lỗi GenAI Embed: {e2}")
 
     # Fallback nếu dùng thư viện cũ (google-generativeai)
     if not raw_vec and 'genai_legacy' in globals():
         try:
-            res = genai_legacy.embed_content(model="models/text-embedding-004", content=question)
+            res = genai_legacy.embed_content(
+                model="models/text-embedding-004",
+                content=question
+            )
             if isinstance(res, dict) and 'embedding' in res:
                 raw_vec = [float(x) for x in res['embedding']]
         except Exception as e:
             print(f"⚠️ Lỗi genai_legacy: {e}")
 
     if not raw_vec:
-        print("❌ LỖI: Vector tạo ra bị rỗng!")
+        print("❌ LỖI: Không sinh được Vector Embedding cho câu hỏi!")
         return []
 
-    # 2. Co giãn vector về chuẩn 1536 chiều (Cắt bớt hoặc bù số 0)
+    # 2. Co giãn vector về đúng chuẩn 1536 chiều
     if len(raw_vec) >= TARGET_DIM:
         query_vector = [float(x) for x in raw_vec[:TARGET_DIM]]
     else:
@@ -163,7 +179,7 @@ def retrieve_knowledge_context(question: str, course_code: str = "CSHARP_CD", to
 
         return rpc_res.data if rpc_res.data else []
     except Exception as e:
-        print(f"❌ Lỗi Supabase RPC: {e}")
+        print(f"❌ Lỗi Supabase RPC Query: {e}")
         return []
 
 # -------------------------------------------------------------------
