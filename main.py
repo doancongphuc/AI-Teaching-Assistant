@@ -181,7 +181,7 @@ Hãy phản hồi lịch sự, giải thích ngắn gọn theo kiến thức chu
         if genai_v2 and key:
             try:
                 client = genai_v2.Client(api_key=key)
-                res = client.models.generate_content(model="gemini-2.5-flash", contents=socratic_prompt)
+                res = client.models.generate_content(model="gemini-1.5-flash", contents=socratic_prompt)
                 reply_text = res.text if res and hasattr(res, 'text') else ""
             except Exception as e:
                 print(f"⚠️ Lỗi genai_v2 LLM: {e}")
@@ -189,7 +189,7 @@ Hãy phản hồi lịch sự, giải thích ngắn gọn theo kiến thức chu
         if not reply_text and genai_v1 and key:
             try:
                 genai_v1.configure(api_key=key)
-                model = genai_v1.GenerativeModel("gemini-2.5-flash")
+                model = genai_v1.GenerativeModel("gemini-1.5-flash")
                 res = model.generate_content(socratic_prompt)
                 reply_text = res.text if res and hasattr(res, 'text') else ""
             except Exception as e:
