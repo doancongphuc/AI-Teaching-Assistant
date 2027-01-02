@@ -64,7 +64,7 @@ def generate_embedding_vector(text: str) -> List[float]:
 
     # 1. Thử sinh vector bằng SDK v2 mới (google-genai)
     if genai_v2:
-        for m_name in ["text-embedding-004", "models/text-embedding-004"]:
+        for m_name in ["gemini-embedding-001", "models/gemini-embedding-001"]:
             try:
                 client = genai_v2.Client(api_key=key)
                 res = client.models.embed_content(model=m_name, contents=text)
@@ -79,7 +79,7 @@ def generate_embedding_vector(text: str) -> List[float]:
 
     # 2. Thử sinh vector bằng SDK v1 legacy (google.generativeai)
     if genai_v1:
-        for m_name in ["models/text-embedding-004", "text-embedding-004"]:
+        for m_name in ["models/gemini-embedding-001", "gemini-embedding-001"]:
             try:
                 genai_v1.configure(api_key=key)
                 res = genai_v1.embed_content(model=m_name, content=text)
