@@ -17,25 +17,29 @@ if sys.platform == "win32":
 # -------------------------------------------------------------------
 SUPABASE_URL = "https://ishfzasiohzzgaaqeowf.supabase.co"  # Project URL 
 SUPABASE_KEY = "sb_secret_49a8F_cUjBWx7WWKRlr4RA_CSgZKch9" # service_role key 
-#GEMINI_API_KEY = "AIzaSyBeosQf2PZ0Z0M1lFeR_uZo7LdV-H1j9ic"
+
 
 # Khởi tạo Supabase Client
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
-# Khởi tạo Gemini Client
-# 1. Khai báo và làm sạch GEMINI_API_KEY
+# 1. Đọc và làm sạch API Key từ biến môi trường
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip().strip('"').strip("'")
 
-ai_client = None
 if GEMINI_API_KEY:
+    print(f"🔑 [SYSTEM INFO] GEMINI_API_KEY đã nạp thành công! Độ dài: {len(GEMINI_API_KEY)} ký tự (Bắt đầu với: {GEMINI_API_KEY[:6]}...)")
+else:
+    print("❌ [SYSTEM ERROR] GEMINI_API_KEY bị RỖNG hoặc KHÔNG TỒN TẠI trên môi trường Render!")
+
+def get_gemini_client():
+    """Khởi tạo Gemini Client an toàn, bắt buộc phải truyền API Key rõ ràng"""
+    key = os.getenv("GEMINI_API_KEY", "").strip().strip('"').strip("'")
+    if not key:
+        return None
     try:
-        # Ép buộc truyền api_key rõ ràng để chặn SDK tự động dùng OAuth ADC
-        ai_client = genai.Client(api_key=GEMINI_API_KEY)
-        print("✅ Đã khởi tạo thành công Gemini Client v2 với API Key!")
+        return genai.Client(api_key=key)
     except Exception as e:
         print(f"⚠️ Lỗi khởi tạo genai.Client: {e}")
-else:
-    print("❌ LỖI CRITICAL: GEMINI_API_KEY bị thiếu hoặc rỗng trên môi trường!")
+        return None
 
 # 2. Hàm tìm kiếm RAG chuẩn hóa 768d an toàn
 def retrieve_knowledge_context(question: str, course_code: str = "CSHARP_CD", top_k: int = 5):
@@ -43,35 +47,40 @@ def retrieve_knowledge_context(question: str, course_code: str = "CSHARP_CD", to
     TARGET_DIM = 768
     raw_vec = []
 
-    # Thử tạo Vector Embedding bằng Gemini Client
-    if ai_client and GEMINI_API_KEY:
-        try:
-            res = ai_client.models.embed_content(
-                model="text-embedding-004",
-                contents=question
-            )
-            if hasattr(res, 'embedding') and hasattr(res.embedding, 'values'):
-                raw_vec = [float(x) for x in res.embedding.values]
-            elif hasattr(res, 'embeddings') and res.embeddings:
-                emb = res.embeddings
-                if isinstance(emb, list) and len(emb) > 0:
-                    raw_vec = [float(x) for x in (emb[0].values if hasattr(emb[0], 'values') else emb[0])]
-                elif hasattr(emb, 'values'):
-                    raw_vec = [float(x) for x in emb.values]
-        except Exception as e:
-            print(f"⚠️ Lỗi tạo Embedding: {e}")
-
-    if not raw_vec:
-        print("❌ LỖI: Không thể tạo vector cho câu hỏi (kiểm tra lại GEMINI_API_KEY)!")
+    client = get_gemini_client()
+    if not client:
+        print("❌ LỖI RAG: Không thể thực hiện RAG do thiếu GEMINI_API_KEY trên Render!")
         return []
 
-    # Chuẩn hóa vector về đúng 768 chiều
+    # 2. Tạo Vector Embedding bằng Client có API Key
+    try:
+        res = client.models.embed_content(
+            model="text-embedding-004",
+            contents=question
+        )
+        if hasattr(res, 'embedding') and hasattr(res.embedding, 'values'):
+            raw_vec = [float(x) for x in res.embedding.values]
+        elif hasattr(res, 'embeddings') and res.embeddings:
+            emb = res.embeddings
+            if isinstance(emb, list) and len(emb) > 0:
+                raw_vec = [float(x) for x in (emb.values if hasattr(emb, 'values') else emb)]
+            elif hasattr(emb, 'values'):
+                raw_vec = [float(x) for x in emb.values]
+    except Exception as e:
+        print(f"⚠️ Lỗi Gemini Embed API: {e}")
+        return []
+
+    if not raw_vec:
+        print("❌ LỖI RAG: Vector embedding tạo ra bị rỗng!")
+        return []
+
+    # 3. Chuẩn hóa vector về đúng 768 chiều
     if len(raw_vec) >= TARGET_DIM:
         query_vector = [float(x) for x in raw_vec[:TARGET_DIM]]
     else:
         query_vector = [float(x) for x in raw_vec] + [0.0] * (TARGET_DIM - len(raw_vec))
 
-    # Truy vấn CSDL Supabase RPC
+    # 4. Truy vấn CSDL Supabase RPC
     try:
         rpc_res = supabase.rpc(
             "match_knowledge_vectors",
