@@ -45,10 +45,14 @@ def get_gemini_client():
     if not key:
         return None
     try:
-        return genai.Client(api_key=key)
+        # Bắt buộc chỉ định phiên bản API v1beta để hỗ trợ text-embedding-004
+        return genai.Client(api_key=key, http_options={"api_version": "v1beta"})
     except Exception as e:
-        print(f"⚠️ Lỗi khởi tạo genai.Client: {e}")
-        return None
+        try:
+            return genai.Client(api_key=key)
+        except Exception as e2:
+            print(f"⚠️ Lỗi khởi tạo genai.Client: {e2}")
+            return None
 
 def retrieve_knowledge_context(question: str, course_code: str = "CSHARP_CD", top_k: int = 5):
     clean_code = course_code.strip().upper() if course_code else "CSHARP_CD"
@@ -60,24 +64,32 @@ def retrieve_knowledge_context(question: str, course_code: str = "CSHARP_CD", to
         print("❌ LỖI RAG: Thiếu GEMINI_API_KEY trên Render!")
         return []
 
-    try:
-        res = client.models.embed_content(
-            model="text-embedding-004",
-            contents=question
-        )
-        if hasattr(res, 'embedding') and hasattr(res.embedding, 'values'):
-            raw_vec = [float(x) for x in res.embedding.values]
-        elif hasattr(res, 'embeddings') and res.embeddings:
-            emb = res.embeddings
-            if isinstance(emb, list) and len(emb) > 0:
-                raw_vec = [float(x) for x in (emb.values if hasattr(emb, 'values') else emb)]
-            elif hasattr(emb, 'values'):
-                raw_vec = [float(x) for x in emb.values]
-    except Exception as e:
-        print(f"⚠️ Lỗi Gemini Embed API: {e}")
-        return []
+    # Thử danh sách mô hình Embedding an toàn
+    embedding_models = ["text-embedding-004", "embedding-001"]
+    for model_name in embedding_models:
+        try:
+            res = client.models.embed_content(
+                model=model_name,
+                contents=question
+            )
+            if hasattr(res, 'embedding') and hasattr(res.embedding, 'values'):
+                raw_vec = [float(x) for x in res.embedding.values]
+                break
+            elif hasattr(res, 'embeddings') and res.embeddings:
+                emb = res.embeddings
+                if isinstance(emb, list) and len(emb) > 0:
+                    first = emb[0]
+                    raw_vec = [float(x) for x in (first.values if hasattr(first, 'values') else first)]
+                    break
+                elif hasattr(emb, 'values'):
+                    raw_vec = [float(x) for x in emb.values]
+                    break
+        except Exception as e:
+            print(f"⚠️ Lỗi khi thử model {model_name}: {e}")
+            continue
 
     if not raw_vec or not supabase:
+        print("❌ LỖI RAG: Không thể tạo vector embedding!")
         return []
 
     # Chuẩn hóa vector 768 chiều
